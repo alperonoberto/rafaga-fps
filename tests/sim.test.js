@@ -110,3 +110,24 @@ test('juego de armas: los bots lo terminan solos', () => {
   assert.equal(won, LADDER_KILLS);
   assert.ok(g.timeLeft > 0, 'se acabó el tiempo');
 });
+
+for (const mode of ['todos', 'armas']) {
+  test(`${mode}: la puntuación nunca baja de cero`, () => {
+    const g = new Game({ host: true, mode, map: 'terrazas', bots: 1, difficulty: 'facil', fragLimit: 20, timeLimit: 300 }, {});
+    const me = g.join({ name: 'Yo', local: true });
+    g.balance();
+    const bot = [...g.players.values()].find((p) => p.bot);
+    g.kill(me, null, -1, false); // caída con 0 bajas
+    assert.equal(me.kills, 0);
+    g.spawn(me);
+    g.kill(me, me, 4, false); // con su propio cohete
+    assert.equal(me.kills, 0);
+    assert.equal(me.deaths, 2, 'la muerte sí cuenta');
+    g.spawn(me);
+    g.kill(bot, me, me.w, false);
+    assert.equal(me.kills, 1);
+    g.kill(me, null, -1, false);
+    assert.equal(me.kills, 0, 'con bajas, caerse sigue restando una');
+    assert.equal(g.add({ id: 99, name: 'Heredado', color: 1, kills: -3 }).kills, 0);
+  });
+}

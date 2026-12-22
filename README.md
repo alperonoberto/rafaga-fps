@@ -12,7 +12,7 @@ Contra bots o por internet, sin instalar nada y sin servidor propio.
 ## Modos
 
 - **Todos contra todos:** recoges armas por el escenario y gana quien llegue antes a las bajas acordadas.
-- **Juego de armas:** todos recorren la misma escalera (fusil, escopeta, plasma, lanzacohetes, francotirador y pistola). Cada dos bajas pasas a la siguiente y gana quien completa las seis. La munición es infinita y no hay armas en el suelo. Si te caes o te vuelas, pierdes una baja.
+- **Juego de armas:** todos recorren la misma escalera (fusil, escopeta, plasma, lanzacohetes, francotirador y pistola). Cada dos bajas pasas a la siguiente y gana quien completa las seis. La munición es infinita y no hay armas en el suelo. Si te caes o te vuelas, pierdes una baja (nunca por debajo de cero).
 
 Los dos modos están contra bots y al crear una sala. La partida rápida es siempre todos contra todos.
 

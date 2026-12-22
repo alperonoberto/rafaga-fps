@@ -26,7 +26,7 @@ export class Player {
     this.w = 1; this.lastW = 0;
     this.hp = 0; this.ar = 0;
     this.alive = false;
-    this.kills = info.kills || 0;
+    this.kills = Math.max(0, info.kills || 0);
     this.deaths = info.deaths || 0;
     this.streak = 0;
     this.seq = 0; // cambia en cada aparición; invalida estados viejos
@@ -444,7 +444,7 @@ export class Game {
     if (!t.alive) return;
     const suicide = !a || a === t;
     const k = suicide ? t : a;
-    const ak = suicide ? (this.ladder ? Math.max(0, t.kills - 1) : t.kills - 1) : a.kills + 1;
+    const ak = suicide ? Math.max(0, t.kills - 1) : a.kills + 1;
     const ah = suicide || !a.alive ? undefined : Math.max(a.hp, Math.min(RULES.hp, a.hp + RULES.killHeal));
     this.emit({ e: 'kill', t: t.id, a: k.id, w, h: head ? 1 : 0, ak, td: t.deaths + 1, ah });
     if (!suicide && a.kills >= this.opts.fragLimit) this.finish();
