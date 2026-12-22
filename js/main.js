@@ -89,6 +89,7 @@ addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'Tab') sh
 addEventListener('blur', () => { keys.clear(); mouseL = mouseR = showBoard = false; });
 addEventListener('mousemove', (e) => {
   if (!active() || !(locked() || free)) return;
+  if (!e.movementX && !e.movementY) { if (locked()) arm(); return; }
   if (locked()) arm(); // este aviso puede llegar antes que 'pointerlockchange'
   if (locked() && (e.timeStamp < lockedAt + SETTLE || performance.now() < lockedAt + SETTLE || skip-- > 0)) return;
   // Un giro real acelera poco a poco; un salto grande desde parado es falso (escritorio remoto, máquina virtual)
