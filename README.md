@@ -51,12 +51,12 @@ Para probar el multijugador sin internet, arranca `npx --package=peer peerjs --p
 
 ## Cómo funciona el multijugador
 
-Los navegadores se conectan entre sí con WebRTC. El servicio gratuito de [PeerJS](https://peerjs.com) solo los presenta; la partida no pasa por él, salvo que la red obligue a usar su repetidor.
+Los navegadores se conectan entre sí con WebRTC. El servicio gratuito de [PeerJS](https://peerjs.com) solo los presenta; la partida no pasa por él.
 
 - El navegador que abre la sala hace de anfitrión: lleva vida, bajas, objetos y bots.
 - Si el anfitrión se va, otro jugador reabre la sala con el mismo código y se conserva el marcador.
 - Cada jugador calcula su movimiento y sus aciertos, así que responde al momento, pero no hay protección seria contra trampas.
-- Algunas redes de empresa o VPN bloquean este tipo de conexión.
+- Si la conexión directa no es posible, como suele pasar con datos móviles, los mensajes van cifrados por un servidor MQTT público (EMQX o HiveMQ). Va algo más lento y son servicios compartidos, pensados para pruebas.
 - Al conectarse entre sí, los jugadores de una sala pueden llegar a ver la dirección IP de los demás.
 
 ## Estructura
@@ -68,7 +68,7 @@ Los navegadores se conectan entre sí con WebRTC. El servicio gratuito de [PeerJ
 | `js/world.js` | Colisiones y movimiento |
 | `js/game.js` | Reglas y sincronización |
 | `js/bots.js`, `js/nav.js` | Comportamiento y rutas de los bots |
-| `js/net.js` | Salas y conexiones |
+| `js/net.js`, `js/relay.js` | Salas, conexiones y repetidor |
 | `js/view.js`, `js/models.js`, `js/textures.js` | Gráficos |
 | `js/audio.js`, `js/hud.js`, `js/main.js` | Sonido, marcador, menús y entrada |
 

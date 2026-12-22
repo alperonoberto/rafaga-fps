@@ -240,6 +240,9 @@ function startBots() {
 
 function hostGame(l, opts, carry) {
   dispose();
+  // Otra persona reabrió la sala mientras esta pestaña estaba congelada: se vuelve a entrar como invitado
+  l.onUsurped = () => { if (link === l) relay(l); };
+  awake();
   const g = new Game({ host: true, rotate: true, fillBots: true, timeLimit: 420, ...opts }, fx);
   if (carry) { g.kept = carry.kept; g.timeLeft = Math.max(20, carry.timeLeft); }
   setGame(g, l);
@@ -263,6 +266,7 @@ function clientGame(l) {
   }
   l.attach(g);
   l.onLost = () => relay(l);
+  awake();
 }
 
 const publicOpts = () => ({ map: MAP_IDS[(Math.random() * 3) | 0], bots: 4, difficulty: 'normal', fragLimit: 25 });
@@ -283,7 +287,7 @@ async function relay(old) {
   try {
     await new Promise((r) => setTimeout(r, 500 + turn * 1500));
     if (my !== attempt) return;
-    const l = await joinOrHost(code, { name: g.me.name, color: g.me.color }, 6);
+    const l = await joinOrHost(code, { name: g.me.name, color: g.me.color }, 8, true);
     if (my !== attempt) { l.close(); return; }
     if (l instanceof HostLink) hostGame(l, opts, carry); else clientGame(l);
     begin('Seguimos');
@@ -298,7 +302,7 @@ const ERRORS = {
   full: ['La sala está llena', 'Caben 10 personas. Prueba con una partida rápida o crea otra sala.'],
   version: ['Versiones distintas', 'Tú y el anfitrión tenéis versiones diferentes del juego. Recargad la página los dos.'],
   signal: ['No hay conexión con el servicio de salas', 'Revisa tu conexión a internet y vuelve a intentarlo. Contra bots puedes jugar sin conexión.'],
-  timeout: ['No se ha podido conectar', 'La sala no responde o tu red bloquea las conexiones directas entre navegadores. Suele pasar en redes de empresa o con VPN.'],
+  timeout: ['No se ha podido conectar', 'No funciona ni la conexión directa ni el repetidor. Comprobad los dos que tenéis internet y que la sala sigue abierta en pantalla, y volved a intentarlo.'],
   browser: ['Este navegador no permite jugar en línea', 'Usa una versión reciente de Chrome, Edge, Firefox o Safari.'],
 };
 function problem(code) {
@@ -309,12 +313,19 @@ function problem(code) {
   go('error');
 }
 
+const STATUS = {
+  relay: 'La conexión directa tarda. Probando por un repetidor.',
+  waiting: 'La sala aún no responde. Quien la creó tiene que tener el juego abierto en pantalla. Seguimos intentándolo; comprueba también que el código sea correcto.',
+};
+// En línea, que no se apague la pantalla
+async function awake() { try { await navigator.wakeLock?.request('screen'); } catch { /* no disponible */ } }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && link) awake(); });
 async function online(title, text, fn) {
   const my = ++attempt;
   $('waittitle').textContent = title; $('waittext').textContent = text;
   go('wait');
   try {
-    const l = await fn();
+    const l = await fn((t) => { if (my === attempt) $('waittext').textContent = t; });
     if (my !== attempt) { l.close(); return null; }
     return l;
   } catch (e) {
@@ -344,7 +355,7 @@ $('startjoin').onclick = async () => {
   unlock();
   const code = cleanCode($('code').value);
   if (!code) { $('code').focus(); return; }
-  const l = await online('Entrando en la sala ' + code, 'Un momento.', () => ClientLink.open(code, hello()));
+  const l = await online('Entrando en la sala ' + code, 'Un momento.', (say) => ClientLink.open(code, hello(), { patience: 45000, status: (s) => say(STATUS[s]) }));
   if (!l) return;
   clientGame(l);
   begin(game.ladder ? 'Juego de armas en curso' : 'Partida en curso');

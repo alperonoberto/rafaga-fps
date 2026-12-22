@@ -9,6 +9,7 @@ import { Brain } from './bots.js';
 
 const SEND = 1 / 30;
 const DELAY = 0.1; // los rivales remotos se ven con este retardo para suavizar la red
+const SLOW = 0.22; // por el repetidor llegan menos posiciones y hace falta más margen
 const r2 = (v) => Math.round(v * 100) / 100;
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const num = (v, lo, hi) => (Number.isFinite(v) ? clamp(v, lo, hi) : 0);
@@ -544,7 +545,7 @@ export class Game {
           for (const _ in ev) { this.fx.moved?.(p, ev); break; }
         }
         if (inp.fire) this.fire(p, true, true);
-      } else if (p.alive) this.interpolate(p, this.host ? this.time - DELAY : this.time - (this.offset ?? 0) - DELAY);
+      } else if (p.alive) this.interpolate(p, this.host ? this.time - (p.slow ? SLOW : DELAY) : this.time - (this.offset ?? 0) - (this.link?.slow ? SLOW : DELAY));
 
       if (this.owns(p) && p.alive && p.body.y < this.map.kill) {
         if (this.host) this.kill(p, null, -1, false);

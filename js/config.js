@@ -1,6 +1,6 @@
 // Constantes compartidas por toda la partida. Cambia aquí el equilibrio del juego.
 
-export const VERSION = 2; // súbela si cambias el protocolo de red
+export const VERSION = 3; // súbela si cambias el protocolo de red
 export const MAX_PLAYERS = 10;
 
 export const MOVE = {
