@@ -143,7 +143,7 @@ export class View {
     this.adaptT = (this.adaptT || 0) + dt;
     if (this.adaptT < 2) return;
     this.adaptT = 0;
-    if (this.slow > 1 / 50 && this.scale > 0.55) { this.scale -= 0.12; this.resize(); } else if (this.slow < 1 / 58 && this.scale < 1 && this.quality > 1) { this.scale = Math.min(1, this.scale + 0.06); this.resize(); }
+    if (this.slow > 1 / 50 && this.scale > 0.55) { this.scale -= 0.12; this.drops = (this.drops || 0) + 1; this.resize(); } else if (this.slow < 1 / 58 && this.scale < 1 && (this.drops || 0) < 6) { this.scale = Math.min(1, this.scale + 0.06); this.resize(); }
   }
 
   // ---------- Escenario ----------

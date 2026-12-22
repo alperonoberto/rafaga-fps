@@ -44,17 +44,30 @@ let deadBy = null, camDead = false;
 const keys = new Set();
 const input = { yaw: 0, pitch: 0, wx: 0, wz: 0, fwd: false, jump: false, jumpPress: false, crouch: false, dash: false, fire: false, firePress: false, zoom: false, dx: 0, dy: 0 };
 let mouseL = false, mouseR = false, showBoard = false;
-let lockedAt = 0;
+// Al capturar el ratón, el navegador lo recoloca y puede avisar de un salto falso enorme.
+// Se descarta lo que llegue justo después para que la cámara no acabe mirando al cielo.
+const SETTLE = 350;
+let lockedAt = 0, skip = 0, frameMs = 16, armed = false, movedAt = 0;
+const arm = () => { if (!armed) { armed = true; lockedAt = performance.now(); skip = 1; } };
+let free = false; // el navegador no deja capturar el ratón (por ejemplo, dentro de un visor)
 const locked = () => document.pointerLockElement === $('game');
 const active = () => mode === 'play' && !paused;
 
 async function grab() {
   const c = $('game');
+  let error = null;
   try {
     await c.requestPointerLock({ unadjustedMovement: true });
   } catch (e) {
-    if (e?.name === 'NotSupportedError') { try { await c.requestPointerLock(); } catch { /* se reintenta con un clic */ } }
+    error = e;
+    if (e?.name === 'NotSupportedError') { error = null; try { await c.requestPointerLock(); } catch (e2) { error = e2; } }
   }
+  setTimeout(() => {
+    if (locked() || !active()) return;
+    // Tras pulsar Esc, Chrome obliga a esperar un momento: basta con otro clic
+    free = !c.requestPointerLock || error?.name === 'SecurityError' || error?.name === 'WrongDocumentError';
+    hud.shout(free ? 'Mueve el ratón para mirar' : 'Haz clic para jugar', free ? 'Este visor no permite capturar el ratón. En una pestaña normal irá mejor.' : null, free ? 4 : 60);
+  }, 400);
 }
 
 addEventListener('keydown', (e) => {
@@ -75,9 +88,14 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'Tab') showBoard = false; });
 addEventListener('blur', () => { keys.clear(); mouseL = mouseR = showBoard = false; });
 addEventListener('mousemove', (e) => {
-  if (!locked() || !active()) return;
-  // Algunos navegadores dan saltos sueltos enormes al capturar el ratón
-  if (performance.now() - lockedAt < 90 || Math.abs(e.movementX) > 450 || Math.abs(e.movementY) > 450) return;
+  if (!active() || !(locked() || free)) return;
+  if (locked()) arm(); // este aviso puede llegar antes que 'pointerlockchange'
+  if (locked() && (e.timeStamp < lockedAt + SETTLE || performance.now() < lockedAt + SETTLE || skip-- > 0)) return;
+  // Un giro real acelera poco a poco; un salto grande desde parado es falso (escritorio remoto, máquina virtual)
+  const rested = e.timeStamp - movedAt > 100;
+  const most = rested ? 250 : Math.min(500, 200 + frameMs * 10);
+  if (!(Math.abs(e.movementX) < most && Math.abs(e.movementY) < most)) return;
+  movedAt = e.timeStamp;
   const k = 0.0021 * conf.sens * (input.zoom ? 1 / WEAPONS[5].zoom : 1);
   input.yaw -= e.movementX * k;
   input.pitch = clamp(input.pitch - e.movementY * k * (conf.invert ? -1 : 1), -1.55, 1.55);
@@ -86,7 +104,7 @@ addEventListener('mousemove', (e) => {
 $('game').addEventListener('mousedown', (e) => {
   if (!active()) return;
   unlock();
-  if (!locked()) { grab(); return; }
+  if (!locked() && !free) { grab(); return; }
   if (e.button === 0) { mouseL = true; input.firePress = true; }
   if (e.button === 2) mouseR = true;
 });
@@ -100,7 +118,9 @@ addEventListener('wheel', (e) => {
   const s = Math.sign(e.deltaY);
   for (let i = 1; i <= 6; i++) { const w = (me.w + s * i + 12) % 6; if (me.own.has(w)) { game.select(me, w); break; } }
 }, { passive: true });
-document.addEventListener('pointerlockchange', () => { lockedAt = performance.now(); if (!locked() && active()) pause(); });
+document.addEventListener('pointerlockchange', () => {
+  if (locked()) { arm(); free = false; if (hud.shoutT > 5) hud.shoutT = 0; } else { armed = false; if (active()) pause(); }
+});
 addEventListener('beforeunload', (e) => { if (active()) e.preventDefault(); });
 
 function readInput() {
@@ -425,6 +445,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
+  frameMs = dt * 1000;
   if (dt <= 0 || !game) return;
   simulate(dt);
   draw(dt);
@@ -448,21 +469,27 @@ function draw(dt) {
     } else if (me) view.deathCam(me.body, deadBy, input, dt, game.world);
   }
   input.dx = input.dy = 0;
+  view.adapt(dt); // antes de dibujar: cambiar de tamaño borra el lienzo
   view.render(game, paused && !link ? 0 : dt, hide);
   if (mode === 'play') hud.update(game, dt, { yaw: input.yaw, name: aimedName() }, input.zoom, showBoard);
-  view.adapt(dt);
 }
 
 // Con la pestaña oculta el navegador detiene el dibujo; un hilo aparte mantiene viva la partida en línea
-const ticker = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 33)'], { type: 'text/javascript' })));
-ticker.onmessage = () => {
-  if (!document.hidden || !link || !game) return;
-  const now = performance.now();
-  const dt = Math.min((now - last) / 1000, 0.25);
-  if (dt < 0.02) return;
-  last = now;
-  simulate(dt);
-};
+try {
+  const ticker = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 33)'], { type: 'text/javascript' })));
+  ticker.onmessage = () => {
+    if (!document.hidden || !link || !game) return;
+    const now = performance.now();
+    const dt = Math.min((now - last) / 1000, 0.25);
+    if (dt < 0.02) return;
+    last = now;
+    simulate(dt);
+  };
+} catch { /* sin hilos: la partida se detiene mientras la pestaña está oculta */ }
+
+// Si la tarjeta gráfica se reinicia, avisa en vez de dejar la pantalla vacía
+$('game').addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (mode === 'play') hud.shout('Recuperando los gráficos', 'Si no vuelve en unos segundos, recarga la página', 60); });
+$('game').addEventListener('webglcontextrestored', () => { hud.shoutT = 0; view.r.shadowMap.needsUpdate = true; });
 
 setVolume(conf.vol);
 if (conf.quality !== 1) view.setQuality(conf.quality);
