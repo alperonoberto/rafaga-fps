@@ -1,5 +1,5 @@
 // Marcador durante la partida. Los nombres siempre entran como texto, nunca como HTML.
-import { WEAPONS, MOVE, wrapAngle } from './config.js';
+import { WEAPONS, MOVE, LADDER, PER_WEAPON, rungOf, wrapAngle } from './config.js';
 
 const $ = (id) => document.getElementById(id);
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
@@ -66,14 +66,22 @@ export class Hud {
     const am = p.ammo[p.w];
     set($('ammo'), am === Infinity ? '∞' : am);
     set($('gunname'), WEAPONS[p.w].name);
+    const rung = rungOf(p.kills);
     this.slots.forEach((li, i) => {
+      if (game.ladder) { // los huecos pasan a ser los peldaños de la escalera
+        const c = i === rung ? 'on' : i > rung ? 'no' : '';
+        if (li.className !== c) li.className = c;
+        set(li.n, i < rung ? '✓' : i === rung ? `${Math.min(PER_WEAPON, p.kills - rung * PER_WEAPON)}/${PER_WEAPON}` : '\u00a0');
+        return;
+      }
       const c = (i === p.w ? 'on' : '') + (p.own.has(i) ? '' : ' no');
       if (li.className !== c) li.className = c;
       set(li.n, p.ammo[i] === Infinity ? '∞' : String(p.ammo[i]));
     });
     set($('time'), mmss(game.timeLeft));
     const rank = game.ranking(), mine = rank.indexOf(p) + 1;
-    set($('lead'), rank[0] === p ? `Vas en cabeza con ${p.kills} de ${game.opts.fragLimit}` : `Vas ${mine}.º con ${p.kills}. ${rank[0].name} lleva ${rank[0].kills} de ${game.opts.fragLimit}`);
+    if (game.ladder) set($('lead'), rank[0] === p ? `Vas en cabeza, arma ${rung + 1} de ${LADDER.length}` : `Vas ${mine}.º, arma ${rung + 1} de ${LADDER.length}. ${rank[0].name} va por la ${rungOf(rank[0].kills) + 1}`);
+    else set($('lead'), rank[0] === p ? `Vas en cabeza con ${p.kills} de ${game.opts.fragLimit}` : `Vas ${mine}.º con ${p.kills}. ${rank[0].name} lleva ${rank[0].kills} de ${game.opts.fragLimit}`);
 
     $('cross').style.setProperty('--g', 4 + (WEAPONS[p.w].spread + p.bloom) * 380 + 'px');
     $('cross').hidden = !p.alive || zoomed || !!game.over;
@@ -104,19 +112,19 @@ export class Hud {
   drawBoard(game, rank) {
     const t = el('table'), head = el('tr');
     const online = !!game.link;
-    ['Jugador', 'Bajas', 'Muertes', ...(online ? ['Ping'] : [])].forEach((h) => head.append(el('th', h)));
+    ['Jugador', ...(game.ladder ? ['Arma'] : []), 'Bajas', 'Muertes', ...(online ? ['Ping'] : [])].forEach((h) => head.append(el('th', h)));
     t.append(head);
     for (const p of rank) {
       const tr = el('tr', undefined, p === game.me ? 'me' : ''), td = el('td'), dot = el('i');
       dot.style.background = hex(p.color);
       td.append(dot, p.name);
       if (p.bot) td.append(el('small', 'bot'));
-      tr.append(td, el('td', p.kills), el('td', p.deaths));
+      tr.append(td, ...(game.ladder ? [el('td', WEAPONS[LADDER[rungOf(p.kills)]].name)] : []), el('td', p.kills), el('td', p.deaths));
       if (online) tr.append(el('td', p.ping ? p.ping + ' ms' : ''));
       t.append(tr);
     }
     const title = game.over ? (rank[0] === game.me ? 'Has ganado' : `Gana ${rank[0].name}`) : game.map.name;
-    const sub = game.over ? `La siguiente partida empieza en ${Math.max(0, Math.ceil(game.over - game.time))} s` : `Gana quien llegue a ${game.opts.fragLimit} bajas`;
+    const sub = game.over ? `La siguiente partida empieza en ${Math.max(0, Math.ceil(game.over - game.time))} s` : game.ladder ? 'Juego de armas: dos bajas con cada una y gana quien complete las seis' : `Gana quien llegue a ${game.opts.fragLimit} bajas`;
     $('board').replaceChildren(el('h2', title), el('p', sub), t);
   }
 }

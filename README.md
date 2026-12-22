@@ -9,6 +9,15 @@ Contra bots o por internet, sin instalar nada y sin servidor propio.
 - **Partida rápida en línea:** entra en una sala pública; si no hay ninguna, abre una con bots.
 - **Crear sala:** genera un código y un enlace para invitar a hasta 9 personas.
 
+## Modos
+
+- **Todos contra todos:** recoges armas por el escenario y gana quien llegue antes a las bajas acordadas.
+- **Juego de armas:** todos recorren la misma escalera (fusil, escopeta, plasma, lanzacohetes, francotirador y pistola). Cada dos bajas pasas a la siguiente y gana quien completa las seis. La munición es infinita y no hay armas en el suelo. Si te caes o te vuelas, pierdes una baja.
+
+Los dos modos están contra bots y al crear una sala. La partida rápida es siempre todos contra todos.
+
+## Controles
+
 | Tecla | Acción |
 | --- | --- |
 | W A S D | Moverse |
@@ -54,7 +63,7 @@ Los navegadores se conectan entre sí con WebRTC. El servicio gratuito de [PeerJ
 
 | Archivo | Contenido |
 | --- | --- |
-| `js/config.js` | Armas, velocidades y reglas: aquí se ajusta el equilibrio |
+| `js/config.js` | Armas, velocidades, reglas y escalera del juego de armas: aquí se ajusta el equilibrio |
 | `js/maps.js` | Escenarios |
 | `js/world.js` | Colisiones y movimiento |
 | `js/game.js` | Reglas y sincronización |

@@ -100,7 +100,7 @@ export class HostLink {
       this.clients.set(id, { conn, seen: performance.now(), ping: 0, fast: fastChannel(conn, receive) });
       conn.send({
         e: 'welcome', id, map: g.mapId, tl: g.timeLeft, over: g.over ? g.over - g.time : 0, next: g.nextMap,
-        opts: { bots: g.opts.bots, difficulty: g.opts.difficulty, fillBots: g.opts.fillBots, fragLimit: g.opts.fragLimit, timeLimit: g.opts.timeLimit, rotate: g.opts.rotate },
+        opts: { mode: g.opts.mode, bots: g.opts.bots, difficulty: g.opts.difficulty, fillBots: g.opts.fillBots, fragLimit: g.opts.fragLimit, timeLimit: g.opts.timeLimit, rotate: g.opts.rotate },
         items: g.items.map((it) => (it.at ? 1 : 0)),
         players: [...g.players.values()].map((q) => ({ ...q.info(), hp: q.hp, ar: q.ar, alive: q.alive, seq: q.seq, yaw: q.yaw, w: q.w, p: [q.body.x, q.body.y, q.body.z] })),
       });

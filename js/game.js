@@ -1,7 +1,7 @@
 // Simulación de la partida. Funciona igual en solitario, como anfitrión y como invitado.
 // - Cada equipo mueve a su propio jugador y decide a quién alcanzan sus disparos.
 // - El anfitrión lleva la vida, las bajas, los objetos, el reloj y los bots.
-import { WEAPONS, START_WEAPONS, RULES, PICKUPS, COLORS, BOT_NAMES, MOVE, DIFFICULTY, dirFrom, rng, clamp, lerp, wrapAngle } from './config.js';
+import { WEAPONS, LADDER, LADDER_KILLS, rungOf, START_WEAPONS, RULES, PICKUPS, COLORS, BOT_NAMES, MOVE, DIFFICULTY, dirFrom, rng, clamp, lerp, wrapAngle } from './config.js';
 import { World, newBody, stepBody, rayPlayer } from './world.js';
 import { loadMap, MAP_IDS } from './maps.js';
 import { Nav } from './nav.js';
@@ -49,9 +49,11 @@ export class Player {
 }
 
 export class Game {
-  // opts: {host, map, bots, difficulty, fragLimit, timeLimit, fillBots}
+  // opts: {host, mode, map, bots, difficulty, fragLimit, timeLimit, fillBots}
   constructor(opts, fx, link) {
-    this.opts = opts;
+    this.opts = { mode: 'todos', ...opts };
+    this.ladder = this.opts.mode === 'armas';
+    if (this.ladder) this.opts.fragLimit = LADDER_KILLS;
     this.host = opts.host;
     this.fx = fx;
     this.link = link || null; // {send(msg), broadcast(msg, except), fast(...)}
@@ -71,7 +73,9 @@ export class Game {
     this.mapId = id;
     this.map = loadMap(id);
     this.world = new World(this.map);
-    this.items = this.map.pickups.map((p) => ({ ...p, at: 0 }));
+    this.items = this.map.pickups
+      .filter((p) => !this.ladder || !(p.type === 'ammo' || PICKUPS[p.type].weapon))
+      .map((p) => ({ ...p, at: 0 }));
     this.nav = this.host ? new Nav(this.world) : null;
     this.projectiles.clear();
     this.fx.map?.(this);
@@ -177,6 +181,7 @@ export class Game {
         p.hp = RULES.hp; p.ar = 0; p.alive = true; p.shield = this.time + RULES.spawnShield;
         p.streak = 0;
         p.equip();
+        if (this.ladder) this.climb(p);
         p.brain?.reset();
         this.fx.spawn?.(p);
         break;
@@ -204,6 +209,10 @@ export class Game {
         t.respawnAt = this.time + RULES.respawn;
         if (a && a !== t) { a.kills = ev.ak; a.hp = ev.ah ?? a.hp; a.streak++; } else t.kills = ev.ak;
         this.fx.kill?.(t, a, ev);
+        if (this.ladder && a && a !== t && rungOf(a.kills) !== rungOf(ev.ak - 1)) {
+          if (this.owns(a) && a.alive) this.climb(a);
+          if (a.kills < LADDER_KILLS) this.fx.rung?.(a, rungOf(a.kills));
+        }
         break;
       }
       case 'pick': {
@@ -226,6 +235,14 @@ export class Game {
         this.fx.start?.(this);
         break;
     }
+  }
+
+  // Juego de armas: deja al jugador solo con el arma que le toca, sin límite de munición
+  climb(p) {
+    const w = LADDER[rungOf(p.kills)];
+    p.own = new Set([w]);
+    p.ammo = WEAPONS.map((_, i) => (i === w ? Infinity : 0));
+    if (p.w !== w) { p.w = p.lastW = w; p.cool = Math.max(p.cool, 0.3); p.bloom = 0; }
   }
 
   push(p, k) {
@@ -401,6 +418,8 @@ export class Game {
       if (this.time - last < W.rate * 0.5) return;
       a.hitTimes[key] = this.time;
     }
+    // En la escalera solo valen el arma actual y la anterior (por los disparos aún en vuelo)
+    if (this.ladder && !LADDER.slice(Math.max(0, rungOf(a.kills) - 1), rungOf(a.kills) + 1).includes(m.w)) return;
     let dmg;
     if (W.kind === 'proj') dmg = m.dr ? W.dmg : W.splash * num(m.f, 0, 1);
     else {
@@ -425,7 +444,7 @@ export class Game {
     if (!t.alive) return;
     const suicide = !a || a === t;
     const k = suicide ? t : a;
-    const ak = suicide ? t.kills - 1 : a.kills + 1;
+    const ak = suicide ? (this.ladder ? Math.max(0, t.kills - 1) : t.kills - 1) : a.kills + 1;
     const ah = suicide || !a.alive ? undefined : Math.max(a.hp, Math.min(RULES.hp, a.hp + RULES.killHeal));
     this.emit({ e: 'kill', t: t.id, a: k.id, w, h: head ? 1 : 0, ak, td: t.deaths + 1, ah });
     if (!suicide && a.kills >= this.opts.fragLimit) this.finish();

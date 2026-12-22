@@ -49,16 +49,18 @@
 
     <section data-screen="bots" hidden>
       <h2>Jugar contra bots</h2>
+      <fieldset><legend>Modo</legend><div class="choices modes" data-name="mode"></div></fieldset>
       <fieldset><legend>Escenario</legend><div class="choices maps" data-name="map"></div></fieldset>
       <fieldset><legend>Dificultad</legend><div class="choices row" data-name="difficulty"></div></fieldset>
       <label class="field">Rivales <output></output><input type="range" name="bots" min="1" max="9" value="5"></label>
-      <fieldset><legend>Gana quien llegue a</legend><div class="choices row" data-name="frags"></div></fieldset>
+      <fieldset id="fragset"><legend>Gana quien llegue a</legend><div class="choices row" data-name="frags"></div></fieldset>
       <div class="actions"><button id="startbots" class="main">Empezar partida</button><button data-go="home">Volver</button></div>
     </section>
 
     <section data-screen="host" hidden>
       <h2>Crear sala</h2>
       <p>Tendrás un enlace para invitar a hasta 9 personas. La sala vive en tu navegador.</p>
+      <fieldset><legend>Modo</legend><div class="choices modes" data-name="mode"></div></fieldset>
       <fieldset><legend>Escenario</legend><div class="choices maps" data-name="map"></div></fieldset>
       <label class="field">Bots para completar <output></output><input type="range" name="fill" min="0" max="7" value="3"></label>
       <fieldset><legend>Dificultad de los bots</legend><div class="choices row" data-name="difficulty"></div></fieldset>

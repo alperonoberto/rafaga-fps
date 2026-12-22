@@ -47,6 +47,7 @@ input[type=range] { display: block; width: 100%; margin: .6rem 0 0; accent-color
 fieldset { border: 0; margin: 0 0 1.1rem; padding: 0; min-width: 0; }
 legend { padding: 0; margin-bottom: .4rem; font-weight: 600; }
 .choices { display: grid; gap: 3px; }
+.choices.modes { grid-template-columns: 1fr 1fr; }
 .choices.row { grid-auto-flow: column; grid-auto-columns: 1fr; }
 .choices label { cursor: pointer; position: relative; padding: .5rem .8rem; background: var(--deep); }
 .choices.row label { text-align: center; padding-inline: .3rem; font-weight: 600; font-stretch: 92%; }

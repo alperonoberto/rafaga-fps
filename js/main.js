@@ -1,5 +1,5 @@
 // Arranque, menús, entrada y bucle principal.
-import { COLORS, DIFFICULTY, PICKUPS, WEAPONS, RULES, clamp } from './config.js';
+import { COLORS, MODES, LADDER, DIFFICULTY, PICKUPS, WEAPONS, RULES, clamp } from './config.js';
 import { Game, eyeOf } from './game.js';
 import { rayPlayer } from './world.js';
 import { MAP_INFO, MAP_IDS } from './maps.js';
@@ -13,9 +13,10 @@ const $ = (id) => document.getElementById(id);
 const $$ = (q, r = document) => [...r.querySelectorAll(q)];
 
 // ---------- Ajustes guardados ----------
-const conf = { name: '', sens: 1, fov: 103, vol: 0.6, quality: 1, motion: !matchMedia('(prefers-reduced-motion: reduce)').matches, auto: true, invert: false, map: 'patio', difficulty: 'normal', bots: 5, fill: 3, frags: 20, color: COLORS[(Math.random() * COLORS.length) | 0] };
+const conf = { name: '', sens: 1, fov: 103, vol: 0.6, quality: 1, motion: !matchMedia('(prefers-reduced-motion: reduce)').matches, auto: true, invert: false, mode: 'todos', map: 'patio', difficulty: 'normal', bots: 5, fill: 3, frags: 20, color: COLORS[(Math.random() * COLORS.length) | 0] };
 try { Object.assign(conf, JSON.parse(localStorage.getItem('rafaga') || '{}')); } catch { /* sin almacenamiento */ }
 if (!MAP_IDS.includes(conf.map)) conf.map = 'patio';
+if (!MODES[conf.mode]) conf.mode = 'todos';
 if (!DIFFICULTY[conf.difficulty]) conf.difficulty = 'normal';
 const save = () => { try { localStorage.setItem('rafaga', JSON.stringify(conf)); } catch { /* sin almacenamiento */ } };
 const myName = () => conf.name.trim() || 'Jugador';
@@ -168,6 +169,13 @@ const fx = {
       hud.shout(hud.streak(a.streak) || 'Eliminado', t.name, 1.4);
     }
   },
+  rung(p, i) {
+    if (quiet()) return;
+    if (p === game.me) {
+      sfx.item(true);
+      hud.shout(WEAPONS[LADDER[i]].name, i === LADDER.length - 1 ? 'Última arma: dos bajas y ganas' : `Arma ${i + 1} de ${LADDER.length}`, 1.6);
+    } else if (i === LADDER.length - 1) hud.toast(`${p.name} ya tiene la última arma`);
+  },
   pickup(it, p) {
     if (quiet() || p !== game.me) return;
     hud.toast(PICKUPS[it.type].label);
@@ -219,12 +227,14 @@ function begin(text) {
   view.eye = 1.6; view.shown = -1;
 }
 
+const goal = () => (game.ladder ? 'Dos bajas con cada arma. Completa las seis para ganar' : `Gana quien llegue a ${game.opts.fragLimit} bajas`);
+
 function startBots() {
   dispose();
-  setGame(new Game({ host: true, map: conf.map, bots: conf.bots, difficulty: conf.difficulty, fragLimit: conf.frags, timeLimit: 420, rotate: true }, fx), null);
+  setGame(new Game({ host: true, mode: conf.mode, map: conf.map, bots: conf.bots, difficulty: conf.difficulty, fragLimit: conf.frags, timeLimit: 420, rotate: true }, fx), null);
   game.join({ name: myName(), color: conf.color, local: true });
   game.balance();
-  begin(`Gana quien llegue a ${conf.frags} bajas`);
+  begin(goal());
   grab();
 }
 
@@ -326,7 +336,7 @@ $('starthost').onclick = async () => {
   unlock();
   const l = await online('Creando sala', 'Un momento.', () => HostLink.open(newCode()));
   if (!l) return;
-  hostGame(l, { map: conf.map, bots: conf.fill, difficulty: conf.difficulty, fragLimit: 25 });
+  hostGame(l, { mode: conf.mode, map: conf.map, bots: conf.fill, difficulty: conf.difficulty, fragLimit: 25 });
   begin('Sala ' + l.code);
   pause();
 };
@@ -337,7 +347,7 @@ $('startjoin').onclick = async () => {
   const l = await online('Entrando en la sala ' + code, 'Un momento.', () => ClientLink.open(code, hello()));
   if (!l) return;
   clientGame(l);
-  begin('Partida en curso');
+  begin(game.ladder ? 'Juego de armas en curso' : 'Partida en curso');
   grab();
 };
 $('code').onkeydown = (e) => { if (e.key === 'Enter') $('startjoin').click(); };
@@ -386,6 +396,7 @@ $$('[data-back]').forEach((b) => { b.onclick = () => go(back); });
 addEventListener('keydown', (e) => { if (e.code === 'Escape' && !$('menu').hidden) { if (['keys', 'settings'].includes(screen)) go(back); else if (['bots', 'host', 'join', 'error'].includes(screen)) go('home'); } });
 
 const CHOICES = {
+  mode: Object.entries(MODES).map(([k, m]) => [k, m.label, m.blurb]),
   map: MAP_INFO.map((m) => [m.id, m.name, m.blurb]),
   difficulty: Object.entries(DIFFICULTY).map(([k, d]) => [k, d.label]),
   frags: [10, 20, 30, 50].map((n) => [n, n + ' bajas']),
@@ -404,7 +415,8 @@ $$('.choices').forEach((box, k) => {
     box.append(l);
   }
 });
-const sync = () => $$('.choices input').forEach((i) => i.sync());
+const sync = () => { $$('.choices input').forEach((i) => i.sync()); $('fragset').hidden = conf.mode === 'armas'; };
+sync();
 const SHOW = { sens: (v) => v.toFixed(2).replace('.', ','), fov: (v) => v + '°', vol: (v) => Math.round(v * 100) + ' %' };
 $$('input[type=range]').forEach((i) => {
   const key = i.name, out = i.parentElement.querySelector('output');

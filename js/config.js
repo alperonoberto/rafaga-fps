@@ -1,6 +1,6 @@
 // Constantes compartidas por toda la partida. Cambia aquí el equilibrio del juego.
 
-export const VERSION = 1; // súbela si cambias el protocolo de red
+export const VERSION = 2; // súbela si cambias el protocolo de red
 export const MAX_PLAYERS = 10;
 
 export const MOVE = {
@@ -47,6 +47,16 @@ export const WEAPONS = [
   { id: 5, name: 'Francotirador', kind: 'hit', dmg: 85, head: 1.8, rate: 1.2, auto: false, pellets: 1, spread: 0, bloom: 0, ammo: 8, max: 20, kick: 2, color: 0xc7f0ff, push: 4, zoom: 3.2 },
 ];
 export const START_WEAPONS = [0, 1, 2];
+
+// Modos de juego. En «armas» todos recorren la misma escalera, de la primera a la última.
+export const MODES = {
+  todos: { label: 'Todos contra todos', blurb: 'Recoge armas y suma bajas' },
+  armas: { label: 'Juego de armas', blurb: 'Dos bajas con cada arma y pasas a la siguiente' },
+};
+export const LADDER = [1, 2, 3, 4, 5, 0];
+export const PER_WEAPON = 2;
+export const LADDER_KILLS = LADDER.length * PER_WEAPON;
+export const rungOf = (kills) => Math.min(LADDER.length - 1, Math.floor(Math.max(0, kills) / PER_WEAPON));
 
 export const PICKUPS = {
   hp: { respawn: 12, label: '+25 de vida' },

@@ -231,7 +231,11 @@ export class View {
       a.h = lerp(a.h, b.h, 1 - Math.exp(-16 * dt));
       const low = (1.8 - a.h) / 0.7;
       const hs = Math.hypot(b.vx, b.vz);
-      a.root.position.set(b.x, b.y, b.z);
+      // En las rampas el cuerpo se apoya en su borde; el dibujo se baja para que pise la pendiente
+      const under = b.grounded ? game.world.floor(b.x, b.y + 0.05, b.z, 0.02) : null;
+      const sink = under?.solid?.ramp && b.y - under.y < 0.45 ? b.y - under.y : 0;
+      a.sink = lerp(a.sink || 0, sink, 1 - Math.exp(-20 * dt));
+      a.root.position.set(b.x, b.y - a.sink, b.z);
       a.root.rotation.y = p.yaw;
       a.walk += hs * dt * 1.5;
       const amp = b.grounded && !b.sliding ? Math.min(hs / 9, 1) * 0.85 : 0.35;

@@ -3,14 +3,16 @@ import { MOVE, clamp } from './config.js';
 
 const EPS = 0.001;
 
-// Altura de la cara superior de un sólido en (x, z)
-export function topAt(s, x, z) {
+// Altura a la que un sólido sostiene un cuerpo de radio r centrado en (x, z).
+// En una rampa manda el borde del cuerpo que mira cuesta arriba: así la altura sigue
+// una línea continua al entrar y al salir, sin escalón contra el piso contiguo.
+export function topAt(s, x, z, r = 0) {
   if (!s.ramp) return s.y1;
   let t;
-  if (s.ramp === 'x+') t = (x - s.x0) / (s.x1 - s.x0);
-  else if (s.ramp === 'x-') t = (s.x1 - x) / (s.x1 - s.x0);
-  else if (s.ramp === 'z+') t = (z - s.z0) / (s.z1 - s.z0);
-  else t = (s.z1 - z) / (s.z1 - s.z0);
+  if (s.ramp === 'x+') t = (x + r - s.x0) / (s.x1 - s.x0);
+  else if (s.ramp === 'x-') t = (s.x1 - x + r) / (s.x1 - s.x0);
+  else if (s.ramp === 'z+') t = (z + r - s.z0) / (s.z1 - s.z0);
+  else t = (s.z1 - z + r) / (s.z1 - s.z0);
   return s.y0 + (s.y1 - s.y0) * clamp(t, 0, 1);
 }
 
@@ -39,7 +41,7 @@ export class World {
     for (const s of this.solids) {
       if (x + r <= s.x0 || x - r >= s.x1 || z + r <= s.z0 || z - r >= s.z1) continue;
       if (y + h <= s.y0 || y >= s.y1) continue;
-      if (topAt(s, x, z) > y + EPS) return false;
+      if (topAt(s, x, z, r) > y + EPS) return false;
     }
     return true;
   }
@@ -50,7 +52,7 @@ export class World {
     let solid = null;
     for (const s of this.solids) {
       if (x + r <= s.x0 || x - r >= s.x1 || z + r <= s.z0 || z - r >= s.z1) continue;
-      const t = topAt(s, x, z);
+      const t = topAt(s, x, z, r);
       if (t <= y + EPS && t > best) {
         best = t;
         solid = s;
@@ -135,35 +137,43 @@ function moveAxis(w, p, axis, d) {
   const key = axis === 0 ? 'x' : 'z';
   const prev = p[key];
   p[key] += d;
-  let feet = p.y;
-  const canStep = p.vy < 4;
-  let blocked = null;
+  const touches = (s) => p.x + r > s.x0 && p.x - r < s.x1 && p.z + r > s.z0 && p.z - r < s.z1 && p.y + p.h > s.y0 + EPS;
+  let blocked = false;
+
+  // 1. Lo que sobresale más que un escalón es un muro
   for (const s of w.solids) {
-    if (p.x + r <= s.x0 || p.x - r >= s.x1 || p.z + r <= s.z0 || p.z - r >= s.z1) continue;
-    if (p.y + p.h <= s.y0 + EPS) continue;
-    const top = topAt(s, p.x, p.z);
-    if (top <= p.y + EPS) continue;
-    if (top - p.y <= MOVE.step && (canStep || s.ramp) && w.free(p.x, top + EPS * 2, p.z, p.h)) {
-      if (top > feet) feet = top;
-      continue;
-    }
-    blocked = s;
+    if (!touches(s) || topAt(s, p.x, p.z, r) - p.y <= MOVE.step) continue;
+    blocked = true;
     const lo = axis === 0 ? s.x0 : s.z0;
     const hi = axis === 0 ? s.x1 : s.z1;
-    // Si ya lo pisaba antes de moverse (una rampa con techo bajo), basta con no avanzar;
-    // empujarlo hasta el extremo del sólido lo sacaría del mapa
+    // Si ya lo tocaba antes de moverse, basta con no avanzar; empujarlo hasta el extremo lo sacaría del mapa
     p[key] = prev + r > lo + EPS && prev - r < hi - EPS ? prev : d > 0 ? lo - r - EPS : hi + r + EPS;
   }
+
+  // 2. Se sube a lo más alto de todo lo que pisa a la vez (rampa y piso contiguo).
+  //    Mirarlos por separado haría que uno estorbase al otro.
+  const highest = () => {
+    let y = p.y;
+    for (const s of w.solids) if (touches(s)) y = Math.max(y, topAt(s, p.x, p.z, r));
+    return y;
+  };
+  let feet = highest();
+  if (feet > p.y + EPS && !w.free(p.x, feet + EPS * 2, p.z, p.h)) {
+    // no cabe de pie ahí arriba
+    p[key] = prev;
+    blocked = true;
+    feet = p.y;
+  }
+
   if (blocked) {
     p.wallT = 0.14;
     p.wnx = axis === 0 ? -Math.sign(d) : 0;
     p.wnz = axis === 1 ? -Math.sign(d) : 0;
     if (axis === 0) p.vx = 0; else p.vz = 0;
-    // tras retroceder, solo vale el escalón que siga debajo
-    if (feet > p.y && !w.free(p.x, feet + EPS * 2, p.z, p.h)) feet = p.y;
   }
   if (feet > p.y) {
-    p.viewOff -= feet - p.y;
+    // En una rampa la subida ya es continua; solo se suavizan los escalones
+    if (feet - p.y > Math.abs(d) * 0.8 + 0.02) p.viewOff -= feet - p.y;
     p.y = feet;
     if (p.vy < 0) p.vy = 0;
   }
@@ -305,7 +315,7 @@ export function stepBody(w, p, inp, dt) {
     // Pegado al suelo al bajar rampas y escalones
     const snap = was && p.stick <= 0 ? 0.45 : 0;
     if (ny <= f.y + snap && f.y > -Infinity) {
-      if (p.y - f.y > 0.02 && snap) p.viewOff += p.y - f.y;
+      if (p.y - f.y > Math.hypot(p.vx, p.vz) * dt * 0.8 + 0.02 && snap) p.viewOff += p.y - f.y;
       p.y = f.y;
       p.vy = 0;
       p.grounded = true;
